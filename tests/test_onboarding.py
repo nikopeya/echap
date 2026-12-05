@@ -4,6 +4,7 @@ Vérifie la qualification d'un nouveau compte entreprise, l'initialisation des �
 la persistance du profil, la dissociation utilisateur/structure et le multi-entités.
 """
 
+import random
 import sqlite3
 import unittest
 from packages.paperasse.auth_db import (
@@ -18,7 +19,8 @@ from packages.paperasse.auth_db import (
     get_company_profile,
     get_company_finances,
     load_user_chat,
-    seed_default_testers
+    seed_default_testers,
+    get_db_connection
 )
 from packages.paperasse.agent import build_unified_system_prompt
 
@@ -37,7 +39,7 @@ class TestOnboarding(unittest.TestCase):
     def test_new_user_onboarding_flow(self):
         """Un nouvel utilisateur doit passer par l'onboarding avant d'accéder au service."""
         # 1. Inscription en tant que personne physique sans imposer de nom d'entreprise
-        username = "test_onboard_user_1"
+        username = f"test_onboard_user_1_{random.randint(10000, 99999)}"
         user_res = register_user(username, "secure_pwd_123", full_name="Jean Dupont")
         self.assertIn("id", user_res)
         uid = user_res["id"]
@@ -108,13 +110,13 @@ class TestOnboarding(unittest.TestCase):
 
         finally:
             # Nettoyage
-            conn = sqlite3.connect("packages/paperasse/data/echap_mtp.sqlite")
+            conn = get_db_connection()
             with conn:
                 conn.execute("DELETE FROM users WHERE id = ?", (uid,))
 
     def test_micro_entreprise_franchise_tva_sans_nom_societe(self):
         """Vérifie l'onboarding d'un auto-entrepreneur sans nom de société imposé."""
-        username = "test_onboard_micro_auto"
+        username = f"test_onboard_micro_auto_{random.randint(10000, 99999)}"
         # Inscription pure de la personne physique
         user_res = register_user(username, "pwd1234", full_name="Sophie Martin")
         self.assertIn("id", user_res)
@@ -163,13 +165,13 @@ class TestOnboarding(unittest.TestCase):
             self.assertIn("TVA non applicable, article 293 B du Code Général des Impôts", system_prompt)
 
         finally:
-            conn = sqlite3.connect("packages/paperasse/data/echap_mtp.sqlite")
+            conn = get_db_connection()
             with conn:
                 conn.execute("DELETE FROM users WHERE id = ?", (uid,))
 
     def test_multi_entities_for_single_user(self):
         """Vérifie qu'un même utilisateur peut piloter 1 Micro-entreprise + 1 SAS + 1 SCI distinctes."""
-        username = "serial_entrepreneur"
+        username = f"serial_entrepreneur_{random.randint(10000, 99999)}"
         u = register_user(username, "multi_pass_99", full_name="Nicolas Entrepreneur")
         uid = u["id"]
 
@@ -234,7 +236,7 @@ class TestOnboarding(unittest.TestCase):
             self.assertTrue(any("TVA" in ech["label"] for ech in fin_sas["echeances"]))
 
         finally:
-            conn = sqlite3.connect("packages/paperasse/data/echap_mtp.sqlite")
+            conn = get_db_connection()
             with conn:
                 conn.execute("DELETE FROM users WHERE id = ?", (uid,))
                 conn.execute("DELETE FROM memberships WHERE user_id = ?", (uid,))
